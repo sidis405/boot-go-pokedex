@@ -5,35 +5,44 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"sort"
 	"strings"
+
+	"github.com/sidis405/pokedexcli/internal/api"
 )
+
+type Config struct {
+	Next     string
+	Previous string
+}
 
 type cliCommand struct {
 	name        string
 	description string
-	callback    func() error
+	callback    func(config *Config) error
 }
 
 var (
 	registry map[string]cliCommand
-	exitFunc = os.Exit
+	config   = Config{
+		Next:     "https://pokeapi.co/api/v2/location-area?limit=20",
+		Previous: "",
+	}
 )
 
 func main() {
 	registerCommands()
-	repl(os.Stdout)
+	repl(os.Stdin)
 }
 
 func repl(in io.Reader) {
 	sc := bufio.NewScanner(in)
-	_ = commandHelp()
+	_ = commandHelp(&config)
 
 	for {
 		fmt.Print("Pokedex > ")
 		sc.Scan()
 
-		tokens := cleanInput(strings.ToLower(sc.Text()))
+		tokens := strings.Fields(strings.ToLower(sc.Text()))
 		if len(tokens) == 0 {
 			continue
 		}
@@ -41,31 +50,19 @@ func repl(in io.Reader) {
 	}
 }
 
-func cleanInput(text string) []string {
-	return strings.Fields(text)
-}
-
-func commandExit() error {
+func commandExit(_ *Config) error {
 	fmt.Println("Closing the Pokedex... Goodbye!")
-	exitFunc(0)
+	os.Exit(0)
 	return nil
 }
 
-func commandHelp() error {
+func commandHelp(_ *Config) error {
 	fmt.Println("Welcome to the Pokedex!")
 	fmt.Println("Usage:")
 	fmt.Println()
 
-	keys := make([]string, 0, len(registry))
-	for k := range registry {
-		keys = append(keys, k)
-	}
-
-	sort.Strings(keys)
-
-	for _, k := range keys {
-		cmd := registry[k]
-		fmt.Println(fmt.Sprintf("%s: %s", cmd.name, cmd.description))
+	for _, k := range registry {
+		fmt.Println(fmt.Sprintf("%s: %s", k.name, k.description))
 	}
 
 	return nil
@@ -73,6 +70,16 @@ func commandHelp() error {
 
 func registerCommands() {
 	registry = map[string]cliCommand{
+		"map": {
+			name:        "map",
+			description: "Display location areas fwd",
+			callback:    commandMap,
+		},
+		"mapb": {
+			name:        "mapb",
+			description: "Display location areas backwards",
+			callback:    commandMapB,
+		},
 		"help": {
 			name:        "help",
 			description: "Displays a help message",
@@ -93,8 +100,35 @@ func runCommand(command string) {
 		return
 	}
 
-	err := cliCommand.callback()
+	err := cliCommand.callback(&config)
 	if err != nil {
 		fmt.Println(fmt.Sprintf("Error running command %v: %v\n", command, err))
 	}
+}
+
+func commandMap(config *Config) error {
+	fetchAndPrintLocationAreas(config, config.Next)
+
+	return nil
+}
+
+func commandMapB(config *Config) error {
+	if config.Previous == "" {
+		fmt.Println("you're on the first page")
+		return nil
+	}
+
+	fetchAndPrintLocationAreas(config, config.Previous)
+
+	return nil
+}
+
+func fetchAndPrintLocationAreas(config *Config, url string) {
+	locationAreas, next, previous := api.GetLocationAreas(url)
+	for _, locationArea := range locationAreas {
+		fmt.Println(locationArea)
+	}
+
+	config.Next = next
+	config.Previous = previous
 }
