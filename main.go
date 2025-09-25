@@ -21,7 +21,7 @@ type Config struct {
 type cliCommand struct {
 	name        string
 	description string
-	callback    func(config *Config) error
+	callback    func(config *Config, params []string) error
 }
 
 var (
@@ -40,7 +40,7 @@ func main() {
 
 func repl(in io.Reader) {
 	sc := bufio.NewScanner(in)
-	_ = commandHelp(&config)
+	_ = commandHelp(&config, []string{})
 
 	for {
 		fmt.Print("Pokedex > ")
@@ -50,17 +50,29 @@ func repl(in io.Reader) {
 		if len(tokens) == 0 {
 			continue
 		}
-		runCommand(tokens[0])
+		runCommand(tokens[0], tokens[1:])
 	}
 }
 
-func commandExit(_ *Config) error {
+func commandExplore(_ *Config, params []string) error {
+	if len(params) == 0 {
+		fmt.Println("please specify an area name")
+	}
+	encounters := api.GetLocationAreaEncounters(params[0], config.Cache)
+	for _, encounter := range encounters {
+		fmt.Println("- ", encounter)
+	}
+
+	return nil
+}
+
+func commandExit(_ *Config, _ []string) error {
 	fmt.Println("Closing the Pokedex... Goodbye!")
 	os.Exit(0)
 	return nil
 }
 
-func commandHelp(_ *Config) error {
+func commandHelp(_ *Config, _ []string) error {
 	fmt.Println("Welcome to the Pokedex!")
 	fmt.Println("Usage:")
 	fmt.Println()
@@ -84,6 +96,11 @@ func registerCommands() {
 			description: "Display location areas backwards",
 			callback:    commandMapB,
 		},
+		"explore": {
+			name:        "explore",
+			description: "Explore a specified area: explore area-name-here",
+			callback:    commandExplore,
+		},
 		"help": {
 			name:        "help",
 			description: "Displays a help message",
@@ -97,26 +114,26 @@ func registerCommands() {
 	}
 }
 
-func runCommand(command string) {
+func runCommand(command string, params []string) {
 	cliCommand, ok := registry[command]
 	if !ok {
 		fmt.Println("unknown command")
 		return
 	}
 
-	err := cliCommand.callback(&config)
+	err := cliCommand.callback(&config, params)
 	if err != nil {
 		fmt.Println(fmt.Sprintf("Error running command %v: %v\n", command, err))
 	}
 }
 
-func commandMap(config *Config) error {
+func commandMap(config *Config, _ []string) error {
 	fetchAndPrintLocationAreas(config, config.Next)
 
 	return nil
 }
 
-func commandMapB(config *Config) error {
+func commandMapB(config *Config, _ []string) error {
 	if config.Previous == "" {
 		fmt.Println("you're on the first page")
 		return nil
