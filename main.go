@@ -6,13 +6,16 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/sidis405/pokedexcli/internal/api"
+	"github.com/sidis405/pokedexcli/internal/pokecache"
 )
 
 type Config struct {
 	Next     string
 	Previous string
+	Cache    pokecache.Cache
 }
 
 type cliCommand struct {
@@ -26,6 +29,7 @@ var (
 	config   = Config{
 		Next:     "https://pokeapi.co/api/v2/location-area?limit=20",
 		Previous: "",
+		Cache:    pokecache.NewCache(5 * time.Second),
 	}
 )
 
@@ -124,7 +128,7 @@ func commandMapB(config *Config) error {
 }
 
 func fetchAndPrintLocationAreas(config *Config, url string) {
-	locationAreas, next, previous := api.GetLocationAreas(url)
+	locationAreas, next, previous := api.GetLocationAreas(url, config.Cache)
 	for _, locationArea := range locationAreas {
 		fmt.Println(locationArea)
 	}

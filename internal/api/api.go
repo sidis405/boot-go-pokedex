@@ -3,7 +3,10 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+
+	"github.com/sidis405/pokedexcli/internal/pokecache"
 )
 
 type pageResult struct {
@@ -18,8 +21,8 @@ type result struct {
 	URL  string `json:"url"`
 }
 
-func GetLocationAreas(url string) (locationAreas []string, next string, previous string) {
-	pokePageResult, err := getLocationAreasResponse(url)
+func GetLocationAreas(url string, cache pokecache.Cache) (locationAreas []string, next string, previous string) {
+	pokePageResult, err := getLocationAreasResponse(url, cache)
 	if err != nil {
 		fmt.Println(fmt.Errorf("could not fetch location areas: %v", err))
 	}
@@ -32,18 +35,30 @@ func GetLocationAreas(url string) (locationAreas []string, next string, previous
 	return results, pokePageResult.Next, pokePageResult.Previous
 }
 
-func getLocationAreasResponse(url string) (pageResult, error) {
+func getLocationAreasResponse(url string, cache pokecache.Cache) (pageResult, error) {
+	if cachedResult, found := cache.Get(url); found {
+		return unmarshalData(cachedResult)
+	}
+
 	res, err := http.Get(url)
 	if err != nil {
 		return pageResult{}, err
 	}
 	defer res.Body.Close()
 
-	var pokePageResult pageResult
-	decoder := json.NewDecoder(res.Body)
-	if err := decoder.Decode(&pokePageResult); err != nil {
+	data, err := io.ReadAll(res.Body)
+	if err != nil {
 		return pageResult{}, err
 	}
+	defer cache.Add(url, data)
 
+	return unmarshalData(data)
+}
+
+func unmarshalData(data []byte) (pageResult, error) {
+	var pokePageResult pageResult
+	if err := json.Unmarshal(data, &pokePageResult); err != nil {
+		return pageResult{}, err
+	}
 	return pokePageResult, nil
 }
