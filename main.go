@@ -20,6 +20,15 @@ type Config struct {
 	Pokedex  map[string]pokeapi.Pokemon
 }
 
+func (c *Config) CatchPokemon(pokemon pokeapi.Pokemon) {
+	c.Pokedex[pokemon.Name] = pokemon
+}
+
+func (c *Config) GetPokemon(name string) (pokemon pokeapi.Pokemon, found bool) {
+	pokemon, found = c.Pokedex[name]
+	return pokemon, found
+}
+
 type cliCommand struct {
 	name        string
 	description string
@@ -78,6 +87,11 @@ func registerCommands() {
 			name:        "catch",
 			description: "Catch a specific pokemon: catch pikachu",
 			callback:    commandCatch,
+		},
+		"inspect": {
+			name:        "inspect",
+			description: "Inspect a pokemon you have caught: inspect pikachu",
+			callback:    commandInspect,
 		},
 		"help": {
 			name:        "help",
@@ -150,18 +164,36 @@ func commandCatch(_ *Config, params []string) error {
 		return err
 	}
 
-	fmt.Printf("Throwing a Pokeball at %s...\n", pokemon.Species.Name)
+	fmt.Printf("Throwing a Pokeball at %s...\n", pokemon.Name)
 
 	if canCatch(pokemon.BaseExperience) {
-
-		fmt.Printf("%s was caught!\n", pokemon.Species.Name)
-
-		config.Pokedex[pokemon.Name] = pokemon
+		fmt.Printf("%s was caught!\n", pokemon.Name)
+		config.CatchPokemon(pokemon)
 		return nil
 	}
 
-	fmt.Println(fmt.Sprintf("%s escaped", pokemon.Species.Name))
+	fmt.Println(fmt.Sprintf("%s escaped", pokemon.Name))
 
+	return nil
+}
+
+func commandInspect(config *Config, params []string) error {
+	pokemon, found := config.GetPokemon(params[0])
+	if !found {
+		fmt.Println("you have not caught that pokemon")
+		return nil
+	}
+	fmt.Printf("Name: %v\n", pokemon.Name)
+	fmt.Printf("Height: %v\n", pokemon.Height)
+	fmt.Printf("Weight: %v\n", pokemon.Weight)
+	fmt.Println("Stats ")
+	for _, stat := range pokemon.Stats {
+		fmt.Printf("\t- %v: %v\n", stat.Stat.Name, stat.BaseStat)
+	}
+	fmt.Println("Types:")
+	for _, pType := range pokemon.Types {
+		fmt.Printf("\t- %v\n", pType.Type.Name)
+	}
 	return nil
 }
 
