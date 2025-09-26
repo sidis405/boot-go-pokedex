@@ -68,6 +68,11 @@ func repl(in io.Reader) {
 
 func registerCommands() {
 	registry = map[string]cliCommand{
+		"pokedex": {
+			name:        "pokedex",
+			description: "Show your pokemon",
+			callback:    commandPokedex,
+		},
 		"map": {
 			name:        "map",
 			description: "Display location areas fwd",
@@ -188,11 +193,11 @@ func commandInspect(config *Config, params []string) error {
 	fmt.Printf("Weight: %v\n", pokemon.Weight)
 	fmt.Println("Stats ")
 	for _, stat := range pokemon.Stats {
-		fmt.Printf("\t- %v: %v\n", stat.Stat.Name, stat.BaseStat)
+		fmt.Printf(" - %v: %v\n", stat.Stat.Name, stat.BaseStat)
 	}
 	fmt.Println("Types:")
 	for _, pType := range pokemon.Types {
-		fmt.Printf("\t- %v\n", pType.Type.Name)
+		fmt.Printf(" - %v\n", pType.Type.Name)
 	}
 	return nil
 }
@@ -204,6 +209,14 @@ func canCatch(baseExperience int) bool {
 		p = 1.0
 	}
 	return rand.Float64() < p
+}
+
+func commandPokedex(config *Config, _ []string) error {
+	fmt.Println("Your Pokedex")
+	for name := range config.Pokedex {
+		fmt.Printf(" - %v\n", name)
+	}
+	return nil
 }
 
 func commandMap(config *Config, _ []string) error {
